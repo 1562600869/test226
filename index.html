@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L-System 分形可视化工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 380px;
+            background: rgba(22, 33, 62, 0.95);
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 2px solid #0f3460;
+            box-shadow: 5px 0 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #e94560;
+            border-radius: 3px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #e94560;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+        }
+
+        h2 {
+            font-size: 16px;
+            margin: 15px 0 10px;
+            color: #00d9ff;
+            border-bottom: 1px solid #0f3460;
+            padding-bottom: 5px;
+        }
+
+        .preset-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .preset-btn {
+            padding: 10px;
+            background: linear-gradient(135deg, #0f3460, #16213e);
+            border: 1px solid #00d9ff;
+            color: #00d9ff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .preset-btn:hover {
+            background: linear-gradient(135deg, #00d9ff, #0f3460);
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 217, 255, 0.3);
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 10px;
+            background: #1a1a2e;
+            border: 1px solid #0f3460;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: #e94560;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .color-inputs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .color-inputs input {
+            flex: 1;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(233, 69, 96, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #00d9ff, #0099cc);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 217, 255, 0.4);
+        }
+
+        .btn-animate {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+            color: white;
+        }
+
+        .btn-animate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(155, 89, 182, 0.4);
+        }
+
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0a0a15;
+            overflow: hidden;
+            position: relative;
+        }
+
+        canvas {
+            border: 2px solid #0f3460;
+            border-radius: 8px;
+            cursor: grab;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .status-bar {
+            background: #0f3460;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-value {
+            color: #00d9ff;
+            font-weight: bold;
+        }
+
+        .animation-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .animation-controls input[type="range"] {
+            flex: 1;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .slider-container input {
+            flex: 1;
+        }
+
+        .slider-value {
+            min-width: 40px;
+            text-align: right;
+            color: #00d9ff;
+            font-weight: bold;
+        }
+
+        .info-box {
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid #00d9ff;
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 15px;
+            font-size: 11px;
+            color: #888;
+        }
+
+        .info-box h4 {
+            color: #00d9ff;
+            margin-bottom: 5px;
+        }
+
+        .rule-item {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+
+        .rule-item input {
+            flex: 1;
+        }
+
+        .add-rule-btn {
+            width: 100%;
+            padding: 5px;
+            background: #0f3460;
+            border: 1px dashed #00d9ff;
+            color: #00d9ff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .add-rule-btn:hover {
+            background: #1a1a2e;
+        }
+
+        .zoom-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            background: rgba(22, 33, 62, 0.9);
+            border: 1px solid #00d9ff;
+            color: #00d9ff;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .zoom-btn:hover {
+            background: #00d9ff;
+            color: #fff;
+        }
+
+        .reset-view-btn {
+            width: auto;
+            border-radius: 6px;
+            padding: 8px 15px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h1>🌿 L-System 分形工具</h1>
+
+        <h2>🎨 预设分形</h2>
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="loadPreset('koch')">科赫曲线</button>
+            <button class="preset-btn" onclick="loadPreset('hilbert')">希尔伯特曲线</button>
+            <button class="preset-btn" onclick="loadPreset('tree')">分形树</button>
+            <button class="preset-btn" onclick="loadPreset('dragon')">龙形曲线</button>
+            <button class="preset-btn" onclick="loadPreset('sierpinski')">西尔宾斯基</button>
+            <button class="preset-btn" onclick="loadPreset('plant')">植物分形</button>
+        </div>
+
+        <h2>📐 L-System 参数</h2>
+        
+        <div class="form-group">
+            <label>公理 (Axiom)</label>
+            <input type="text" id="axiom" value="F" placeholder="例如: F">
+        </div>
+
+        <div class="form-group">
+            <label>替换规则 (每行一条，格式: A=ABC)</label>
+            <textarea id="rules" placeholder="例如: F=FF+[+F-F-F]-[-F+F+F]"></textarea>
+        </div>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>迭代次数</label>
+                <input type="range" id="iterations" min="0" max="10" value="4">
+                <span class="slider-value" id="iterationsValue">4</span>
+            </div>
+        </div>
+
+        <h2>🖌️ 渲染参数</h2>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>步长</label>
+                <input type="range" id="stepLength" min="1" max="50" value="10">
+                <span class="slider-value" id="stepLengthValue">10</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>转角 (度)</label>
+                <input type="range" id="angle" min="1" max="180" value="25">
+                <span class="slider-value" id="angleValue">25°</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>起始 X 位置</label>
+            <input type="number" id="startX" value="400">
+        </div>
+
+        <div class="form-group">
+            <label>起始 Y 位置</label>
+            <input type="number" id="startY" value="500">
+        </div>
+
+        <div class="form-group">
+            <label>初始角度 (度)</label>
+            <input type="number" id="startAngle" value="-90">
+        </div>
+
+        <h2>🎨 颜色与线宽</h2>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>起始色相 (HSL)</label>
+                <input type="range" id="hueStart" min="0" max="360" value="120">
+                <span class="slider-value" id="hueStartValue">120°</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>结束色相 (HSL)</label>
+                <input type="range" id="hueEnd" min="0" max="360" value="160">
+                <span class="slider-value" id="hueEndValue">160°</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>起始线宽</label>
+                <input type="range" id="startWidth" min="1" max="10" value="3">
+                <span class="slider-value" id="startWidthValue">3</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="slider-container">
+                <label>线宽递减</label>
+                <input type="range" id="widthDecrement" min="0" max="1" step="0.1" value="0.3">
+                <span class="slider-value" id="widthDecrementValue">0.3</span>
+            </div>
+        </div>
+
+        <h2>🎬 动画控制</h2>
+        
+        <div class="animation-controls">
+            <button class="btn btn-animate" id="animateBtn" onclick="toggleAnimation()">播放动画</button>
+        </div>
+        
+        <div class="form-group">
+            <div class="slider-container">
+                <label>动画速度 (ms/步)</label>
+                <input type="range" id="animSpeed" min="10" max="500" value="100">
+                <span class="slider-value" id="animSpeedValue">100</span>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="generate()">生成</button>
+            <button class="btn btn-secondary" onclick="exportPNG()">导出PNG</button>
+        </div>
+
+        <div class="info-box">
+            <h4>命令说明</h4>
+            <p><strong>F</strong>: 前进并画线</p>
+            <p><strong>G</strong>: 前进不画线</p>
+            <p><strong>+</strong>: 右转</p>
+            <p><strong>-</strong>: 左转</p>
+            <p><strong>[</strong>: 保存状态（压栈）</p>
+            <p><strong>]</strong>: 恢复状态（出栈）</p>
+            <p><strong>鼠标滚轮</strong>: 缩放</p>
+            <p><strong>鼠标拖拽</strong>: 平移</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="canvas" width="800" height="600"></canvas>
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="zoomIn()">+</button>
+                <button class="zoom-btn" onclick="zoomOut()">-</button>
+                <button class="zoom-btn reset-view-btn" onclick="resetView()">重置视图</button>
+            </div>
+        </div>
+        <div class="status-bar">
+            <div class="status-item">
+                字符串长度: <span class="status-value" id="stringLength">0</span>
+            </div>
+            <div class="status-item">
+                当前迭代: <span class="status-value" id="currentIteration">0</span>
+            </div>
+            <div class="status-item">
+                缩放: <span class="status-value" id="zoomLevel">100%</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let scale = 1;
+        let offsetX = 0;
+        let offsetY = 0;
+        let isDragging = false;
+        let lastX, lastY;
+        let isAnimating = false;
+        let animationFrame = null;
+        let currentStep = 0;
+        let totalSymbolsDrawn = 0;
+
+        const presets = {
+            koch: {
+                axiom: 'F',
+                rules: 'F=F+F-F-F+F',
+                iterations: 4,
+                stepLength: 4,
+                angle: 90,
+                startX: 50,
+                startY: 450,
+                startAngle: 0,
+                hueStart: 180,
+                hueEnd: 220,
+                startWidth: 2,
+                widthDecrement: 0
+            },
+            hilbert: {
+                axiom: 'A',
+                rules: 'A=-BF+AFA+FB-\nB=+AF-BFB-FA+',
+                iterations: 5,
+                stepLength: 8,
+                angle: 90,
+                startX: 50,
+                startY: 750,
+                startAngle: 0,
+                hueStart: 0,
+                hueEnd: 60,
+                startWidth: 2,
+                widthDecrement: 0
+            },
+            tree: {
+                axiom: 'F',
+                rules: 'F=FF+[+F-F-F]-[-F+F+F]',
+                iterations: 4,
+                stepLength: 12,
+                angle: 25,
+                startX: 400,
+                startY: 550,
+                startAngle: -90,
+                hueStart: 120,
+                hueEnd: 160,
+                startWidth: 4,
+                widthDecrement: 0.5
+            },
+            dragon: {
+                axiom: 'FX',
+                rules: 'X=X+YF+\nY=-FX-Y',
+                iterations: 10,
+                stepLength: 5,
+                angle: 90,
+                startX: 400,
+                startY: 300,
+                startAngle: 0,
+                hueStart: 270,
+                hueEnd: 310,
+                startWidth: 2,
+                widthDecrement: 0
+            },
+            sierpinski: {
+                axiom: 'F-G-G',
+                rules: 'F=F-G+F+G-F\nG=GG',
+                iterations: 6,
+                stepLength: 4,
+                angle: 120,
+                startX: 100,
+                startY: 500,
+                startAngle: 0,
+                hueStart: 30,
+                hueEnd: 50,
+                startWidth: 2,
+                widthDecrement: 0
+            },
+            plant: {
+                axiom: 'X',
+                rules: 'X=F-[[X]+X]+F[+FX]-X\nF=FF',
+                iterations: 5,
+                stepLength: 6,
+                angle: 25,
+                startX: 400,
+                startY: 550,
+                startAngle: -90,
+                hueStart: 100,
+                hueEnd: 150,
+                startWidth: 3,
+                widthDecrement: 0.3
+            }
+        };
+
+        function loadPreset(name) {
+            const preset = presets[name];
+            document.getElementById('axiom').value = preset.axiom;
+            document.getElementById('rules').value = preset.rules;
+            document.getElementById('iterations').value = preset.iterations;
+            document.getElementById('iterationsValue').textContent = preset.iterations;
+            document.getElementById('stepLength').value = preset.stepLength;
+            document.getElementById('stepLengthValue').textContent = preset.stepLength;
+            document.getElementById('angle').value = preset.angle;
+            document.getElementById('angleValue').textContent = preset.angle + '°';
+            document.getElementById('startX').value = preset.startX;
+            document.getElementById('startY').value = preset.startY;
+            document.getElementById('startAngle').value = preset.startAngle;
+            document.getElementById('hueStart').value = preset.hueStart;
+            document.getElementById('hueEnd').value = preset.hueEnd;
+            document.getElementById('startWidth').value = preset.startWidth;
+            document.getElementById('startWidthValue').textContent = preset.startWidth;
+            document.getElementById('widthDecrement').value = preset.widthDecrement;
+            document.getElementById('widthDecrementValue').textContent = preset.widthDecrement;
+            
+            stopAnimation();
+            generate();
+        }
+
+        function parseRules(rulesStr) {
+            const ruleMap = {};
+            rulesStr.split('\n').forEach(line => {
+                line = line.trim();
+                if (line && line.includes('=')) {
+                    const [symbol, replacement] = line.split('=');
+                    ruleMap[symbol.trim()] = replacement.trim();
+                }
+            });
+            return ruleMap;
+        }
+
+        function drawLSystemRecursive(axiom, rulesStr, iterations, stepLength, angleDeg, startX, startY, startAngleDeg, hueStart, hueEnd, startWidth, widthDecrement) {
+            const rules = parseRules(rulesStr);
+            const angleRad = angleDeg * Math.PI / 180;
+            const startAngleRad = startAngleDeg * Math.PI / 180;
+
+            ctx.save();
+            ctx.fillStyle = '#0a0a15';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.setTransform(scale, 0, 0, scale, offsetX + canvas.width / 2 * (1 - scale), offsetY + canvas.height / 2 * (1 - scale));
+
+            let state = {
+                x: startX,
+                y: startY,
+                angle: startAngleRad,
+                width: startWidth,
+                depth: 0
+            };
+            const stack = [];
+            totalSymbolsDrawn = 0;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            function processSymbol(symbol, remainingIterations) {
+                if (remainingIterations <= 0 || !rules[symbol]) {
+                    const hue = hueStart + (state.depth / Math.max(1, 10)) * (hueEnd - hueStart);
+                    ctx.strokeStyle = `hsl(${hue}, 100%, 50%)`;
+                    ctx.lineWidth = Math.max(0.5, state.width);
+
+                    switch (symbol) {
+                        case 'F':
+                            ctx.beginPath();
+                            ctx.moveTo(state.x, state.y);
+                            state.x += Math.cos(state.angle) * stepLength;
+                            state.y += Math.sin(state.angle) * stepLength;
+                            ctx.lineTo(state.x, state.y);
+                            ctx.stroke();
+                            totalSymbolsDrawn++;
+                            break;
+                        case 'G':
+                            state.x += Math.cos(state.angle) * stepLength;
+                            state.y += Math.sin(state.angle) * stepLength;
+                            break;
+                        case '+':
+                            state.angle += angleRad;
+                            break;
+                        case '-':
+                            state.angle -= angleRad;
+                            break;
+                        case '[':
+                            stack.push({ ...state });
+                            state.depth++;
+                            state.width -= widthDecrement;
+                            break;
+                        case ']':
+                            const savedState = stack.pop();
+                            if (savedState) {
+                                state = savedState;
+                            }
+                            break;
+                    }
+                } else {
+                    const expansion = rules[symbol];
+                    for (const s of expansion) {
+                        processSymbol(s, remainingIterations - 1);
+                    }
+                }
+            }
+
+            for (const symbol of axiom) {
+                processSymbol(symbol, iterations);
+            }
+
+            ctx.restore();
+            return totalSymbolsDrawn;
+        }
+
+        function generate() {
+            const axiom = document.getElementById('axiom').value;
+            const rules = document.getElementById('rules').value;
+            const iterations = parseInt(document.getElementById('iterations').value);
+            const stepLength = parseFloat(document.getElementById('stepLength').value);
+            const angle = parseFloat(document.getElementById('angle').value);
+            const startX = parseFloat(document.getElementById('startX').value);
+            const startY = parseFloat(document.getElementById('startY').value);
+            const startAngle = parseFloat(document.getElementById('startAngle').value);
+            const hueStart = parseFloat(document.getElementById('hueStart').value);
+            const hueEnd = parseFloat(document.getElementById('hueEnd').value);
+            const startWidth = parseFloat(document.getElementById('startWidth').value);
+            const widthDecrement = parseFloat(document.getElementById('widthDecrement').value);
+
+            currentStep = 0;
+            
+            const count = drawLSystemRecursive(axiom, rules, iterations, stepLength, angle, startX, startY, startAngle, hueStart, hueEnd, startWidth, widthDecrement);
+            
+            document.getElementById('stringLength').textContent = count;
+            document.getElementById('currentIteration').textContent = iterations;
+        }
+
+        function animateIteration() {
+            if (!isAnimating) return;
+
+            const axiom = document.getElementById('axiom').value;
+            const rules = document.getElementById('rules').value;
+            const maxIterations = parseInt(document.getElementById('iterations').value);
+            
+            if (currentStep > maxIterations) {
+                stopAnimation();
+                return;
+            }
+
+            const stepLength = parseFloat(document.getElementById('stepLength').value);
+            const angle = parseFloat(document.getElementById('angle').value);
+            const startX = parseFloat(document.getElementById('startX').value);
+            const startY = parseFloat(document.getElementById('startY').value);
+            const startAngle = parseFloat(document.getElementById('startAngle').value);
+            const hueStart = parseFloat(document.getElementById('hueStart').value);
+            const hueEnd = parseFloat(document.getElementById('hueEnd').value);
+            const startWidth = parseFloat(document.getElementById('startWidth').value);
+            const widthDecrement = parseFloat(document.getElementById('widthDecrement').value);
+
+            const count = drawLSystemRecursive(axiom, rules, currentStep, stepLength, angle, startX, startY, startAngle, hueStart, hueEnd, startWidth, widthDecrement);
+            
+            document.getElementById('stringLength').textContent = count;
+            document.getElementById('currentIteration').textContent = currentStep;
+
+            currentStep++;
+            
+            const speed = parseInt(document.getElementById('animSpeed').value);
+            setTimeout(() => {
+                if (isAnimating) {
+                    animationFrame = requestAnimationFrame(animateIteration);
+                }
+            }, speed);
+        }
+
+        function toggleAnimation() {
+            if (isAnimating) {
+                stopAnimation();
+            } else {
+                startAnimation();
+            }
+        }
+
+        function startAnimation() {
+            isAnimating = true;
+            currentStep = 0;
+            document.getElementById('animateBtn').textContent = '停止动画';
+            animateIteration();
+        }
+
+        function stopAnimation() {
+            isAnimating = false;
+            if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+                animationFrame = null;
+            }
+            document.getElementById('animateBtn').textContent = '播放动画';
+        }
+
+        function exportPNG() {
+            const link = document.createElement('a');
+            link.download = 'l-system-fractal.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function zoomIn() {
+            scale *= 1.2;
+            updateZoomDisplay();
+            generate();
+        }
+
+        function zoomOut() {
+            scale /= 1.2;
+            updateZoomDisplay();
+            generate();
+        }
+
+        function resetView() {
+            scale = 1;
+            offsetX = 0;
+            offsetY = 0;
+            updateZoomDisplay();
+            generate();
+        }
+
+        function updateZoomDisplay() {
+            document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+        }
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+            scale *= zoomFactor;
+            updateZoomDisplay();
+            generate();
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            offsetX += dx;
+            offsetY += dy;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            generate();
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+
+        document.getElementById('iterations').addEventListener('input', (e) => {
+            document.getElementById('iterationsValue').textContent = e.target.value;
+        });
+
+        document.getElementById('stepLength').addEventListener('input', (e) => {
+            document.getElementById('stepLengthValue').textContent = e.target.value;
+        });
+
+        document.getElementById('angle').addEventListener('input', (e) => {
+            document.getElementById('angleValue').textContent = e.target.value + '°';
+        });
+
+        document.getElementById('startWidth').addEventListener('input', (e) => {
+            document.getElementById('startWidthValue').textContent = e.target.value;
+        });
+
+        document.getElementById('widthDecrement').addEventListener('input', (e) => {
+            document.getElementById('widthDecrementValue').textContent = e.target.value;
+        });
+
+        document.getElementById('animSpeed').addEventListener('input', (e) => {
+            document.getElementById('animSpeedValue').textContent = e.target.value;
+        });
+
+        document.getElementById('hueStart').addEventListener('input', (e) => {
+            document.getElementById('hueStartValue').textContent = e.target.value + '°';
+        });
+
+        document.getElementById('hueEnd').addEventListener('input', (e) => {
+            document.getElementById('hueEndValue').textContent = e.target.value + '°';
+        });
+
+        loadPreset('tree');
+    </script>
+</body>
+</html>
